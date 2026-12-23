@@ -40,7 +40,14 @@
           <div class="segmented" id="composerRoleSeg">
             <button class="seg-btn sender-active" data-role="me">You (Sender)</button>
             <button class="seg-btn" data-role="them">Contact (Receiver)</button>
-            <button class="seg-btn" data-role="date">Date Pill</button>
+            <button class="seg-btn" data-role="date">Date / Notif Pill</button>
+          </div>
+          <div id="systemNotifQuickRow" style="display:none;flex-wrap:wrap;gap:4px;">
+            <button class="tl-mini-btn" type="button" data-sys-pill="Today">Today</button>
+            <button class="tl-mini-btn" type="button" data-sys-pill="1 unread message">Unread Pill</button>
+            <button class="tl-mini-btn" type="button" data-sys-pill="📞 Missed voice call at {now}">Missed Call</button>
+            <button class="tl-mini-btn" type="button" data-sys-pill="🔒 Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them.">E2E Banner</button>
+            <button class="tl-mini-btn" type="button" data-sys-pill="🔐 Your security code with {contact} changed. Tap to learn more.">Security Notice</button>
           </div>
 
           <!-- Date, Time & Ticks -->
@@ -365,6 +372,17 @@
             <input type="checkbox" id="chkShowWifi" checked style="width:auto;" />
             Show Wi-Fi Signal Icon
           </label>
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">
+            <input type="checkbox" id="chkDynamicNotifs" checked style="width:auto;" />
+            Dynamic Notification Icons &amp; Signal Vary
+          </label>
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">
+            <input type="checkbox" id="chkAutoVaryExport" checked style="width:auto;" />
+            Auto-Vary Each Downloaded Screenshot
+          </label>
+          <div class="row-auto" style="margin-top:2px;">
+            <button class="btn btn-sm" id="btnVaryNotifsNow" type="button">🎲 Vary Notifications Now</button>
+          </div>
         </div>
 
         <div class="card">
@@ -427,6 +445,7 @@
         <button class="btn btn-sm" id="btnExportPngFull" title="Download full-length PNG of entire chat">📜 Long PNG</button>
         <button class="btn btn-sm" id="btnPrint" title="Print or Save as PDF">🖨️ Print</button>
         <button class="btn btn-sm" id="btnJsonMenu" title="Export or Import Chat JSON">💾 JSON</button>
+        <button class="btn btn-sm" id="btnToolbarVary" title="Shuffle status notifications, battery &amp; subtle formatting">🎲 Vary</button>
         <button class="btn btn-sm" id="btnGitHubSync" title="Verify GitHub logic fetch &amp; refresh updates">🔄 Refresh</button>
         <button class="btn btn-sm" id="btnFocusPreview" title="Hide editor sidebar">⛶ Focus</button>
       </div>

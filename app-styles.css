@@ -721,6 +721,30 @@
   }
   .mobile-device.ios .android-camera { display: none; }
 
+  .sb-left {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .sb-notifs {
+    display: inline-flex;
+    align-items: center;
+    opacity: 0.88;
+  }
+  .sb-notif-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+  .sb-overflow-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.75;
+    display: inline-block;
+  }
   .sb-right {
     display: flex;
     align-items: center;

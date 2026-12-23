@@ -481,6 +481,9 @@
         battery: 92,
         network: '5G',
         showWifi: true,
+        dynamicNotifs: true,
+        autoVaryOnExport: true,
+        notifSeed: 1,
       },
       wallpaper: {
         type: 'doodle',
@@ -898,7 +901,7 @@
       ? 'Sending as: You'
       : state.composerRole === 'them'
       ? `Sending as: ${state.contact.name}`
-      : 'Inserting Custom Date Pill';
+      : 'Inserting Date / Notification Pill';
     const badge = document.getElementById('composerRoleBadge');
     badge.textContent = roleLabel;
     badge.style.color = state.composerRole === 'me' ? '#34d399' : state.composerRole === 'them' ? '#e2e8f0' : '#7dd3fc';
@@ -906,9 +909,11 @@
     const isDate = state.composerRole === 'date';
     document.getElementById('compTicksWrap').style.display = (isDate || state.composerRole !== 'me') ? 'none' : 'block';
     document.getElementById('attachSection').style.display = isDate ? 'none' : 'block';
-    document.getElementById('compTextLabel').textContent = isDate ? 'Date Divider Label (e.g. TODAY, 23 Dec 2026)' : 'Message / Caption';
+    const sysRow = document.getElementById('systemNotifQuickRow');
+    if (sysRow) sysRow.style.display = isDate ? 'flex' : 'none';
+    document.getElementById('compTextLabel').textContent = isDate ? 'Date / Notification Pill Label' : 'Message / Caption';
     document.getElementById('compText').placeholder = isDate
-      ? 'TODAY or YESTERDAY or 23 December 2026'
+      ? 'TODAY, 1 unread message, Missed voice call, or 🔒 Security notice...'
       : 'Type message or caption... (Enter to send, Shift+Enter for new line)';
 
     document.getElementById('compDateInput').value = state.composerDateValue || toIsoDate(new Date());
@@ -1270,7 +1275,8 @@
 
     const textHtml = hasText
       ? `<div class="msg-body">${renderFormattedHtml(m.text)}<span class="meta-spacer"></span></div>`
-      : (!att || att.type === 'pdf') ? `<span class="meta-spacer" style="height:14px;"></span>` : '';
+      : (!att) ? `<span class="meta-spacer" style="height:14px;"></span>`
+      : (att.type === 'pdf') ? `<span class="meta-spacer" style="height:9px;"></span>` : '';
 
     const metaHtml = `
       <span class="msg-meta ${mediaOnlyOverlay ? 'overlay' : ''}">
@@ -1308,10 +1314,122 @@
     `;
   }
 
+  const NOTIF_ICON_POOL = ['whatsapp', 'mail', 'bell', 'missed', 'alarm', 'silent', 'download', 'calendar'];
+  const ENC_VARIANTS = [
+    '🔒 Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them.',
+    '🔒 Messages and calls are end-to-end encrypted. Only people in this chat can read, listen to, or share them.',
+    '🔒 Messages and calls are end-to-end encrypted. Tap to learn more.'
+  ];
+
+  function seededRand(seed, step) {
+    let h = ((Math.imul(seed + 11, 374761393) + Math.imul(step + 7, 668265263)) >>> 0);
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function getEffectivePhoneBar() {
+    const pb = state.phoneBar || {};
+    const baseBat = Math.max(8, Math.min(100, Number(pb.battery || 92)));
+    const rawNet = pb.network === 'WiFiOnly' ? '' : (pb.network || '5G');
+    const dyn = pb.dynamicNotifs !== false;
+    const seed = Math.max(1, Number(pb.notifSeed || 1));
+
+    if (!dyn) {
+      return {
+        seed,
+        battery: baseBat,
+        charging: false,
+        showPctText: true,
+        networkLabel: rawNet,
+        signalBars: 4,
+        showWifi: pb.showWifi !== false,
+        wifiLevel: 3,
+        notifs: [],
+        overflowDot: false,
+        notifLeadGap: 7,
+        notifItemGap: 5,
+        extraRightIcon: '',
+        iosLocation: false,
+        encText: ENC_VARIANTS[0],
+        composerPlaceholder: state.androidHeader === 'modern' ? 'Message' : 'Type a message',
+      };
+    }
+
+    const r1 = seededRand(seed, 1);
+    const r2 = seededRand(seed, 2);
+    const r3 = seededRand(seed, 3);
+    const r4 = seededRand(seed, 4);
+    const r5 = seededRand(seed, 5);
+
+    const batSteps = [2, -11, -5, 5, -18, -3, 7, -14, -8, 1];
+    const batDelta = batSteps[seed % batSteps.length] + Math.round((r1 - 0.5) * 4);
+    const battery = Math.max(16, Math.min(99, baseBat + batDelta));
+    const charging = (seed % 4 === 1) && r2 < 0.75;
+    const showPctText = seed % 5 !== 0;
+
+    let networkLabel = rawNet;
+    if (rawNet) {
+      const netChoices = rawNet === '5G'
+        ? ['VoLTE', '5G', '4G+', '5G+', 'LTE']
+        : rawNet === '4G'
+        ? ['4G+', '4G', 'VoLTE', 'LTE']
+        : ['LTE', rawNet, 'VoLTE'];
+      networkLabel = netChoices[seed % netChoices.length];
+    }
+
+    const notifCount = 1 + (seed % 4);
+    const poolCopy = NOTIF_ICON_POOL.slice();
+    for (let i = poolCopy.length - 1; i > 0; i--) {
+      const j = Math.floor(seededRand(seed, 20 + i) * (i + 1));
+      [poolCopy[i], poolCopy[j]] = [poolCopy[j], poolCopy[i]];
+    }
+
+    return {
+      seed,
+      battery,
+      charging,
+      showPctText,
+      networkLabel,
+      signalBars: r3 < 0.45 ? 3 : 4,
+      showWifi: pb.showWifi !== false,
+      wifiLevel: r4 < 0.35 ? 2 : 3,
+      notifs: poolCopy.slice(0, notifCount),
+      overflowDot: notifCount >= 3 && (seed % 2 === 0),
+      notifLeadGap: 6 + (seed % 3) * 2,
+      notifItemGap: 4 + (seed % 2) * 2,
+      extraRightIcon: r5 < 0.28 ? 'alarm' : r5 < 0.52 ? 'silent' : r5 < 0.68 ? 'bt' : '',
+      iosLocation: seed % 3 === 1,
+      encText: ENC_VARIANTS[seed % ENC_VARIANTS.length],
+      composerPlaceholder: (state.androidHeader === 'modern' || seed % 3 === 0) ? 'Message' : 'Type a message',
+    };
+  }
+
+  function bumpStatusSeed(notify = true) {
+    if (!state.phoneBar) state.phoneBar = createDefaultState().phoneBar;
+    state.phoneBar.notifSeed = (Number(state.phoneBar.notifSeed || 1) % 999) + 1;
+    saveState();
+    syncProfileAndDeviceUI();
+    renderPreview(false);
+    if (notify) showToast('Notifications & layout varied!');
+  }
+
+  function renderStatusNotifSvg(kind) {
+    const s = 'width="11" height="11" viewBox="0 0 24 24"';
+    if (kind === 'whatsapp') return `<svg ${s} fill="currentColor"><path d="M12 2a9.8 9.8 0 0 0-8.4 14.9L2.4 22l5.3-1.3A9.8 9.8 0 1 0 12 2zm4.6 13.7c-.2.5-1.1 1-1.6 1.1-.4.1-.9.1-1.5-.1-2.5-.8-4.2-2.6-5.2-4.1-.4-.6-.8-1.4-.8-2.2 0-.8.4-1.2.6-1.4.2-.2.5-.2.7-.2h.5c.2 0 .4 0 .5.4l.7 1.6c.1.2.1.4 0 .5l-.4.6c-.1.1-.2.3-.1.5.5.9 1.2 1.6 2.1 2.1.2.1.4.1.5-.1l.6-.7c.2-.2.3-.2.5-.1l1.5.7c.2.1.4.2.4.4.1.2 0 .6-.1.8z"/></svg>`;
+    if (kind === 'mail') return `<svg ${s} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
+    if (kind === 'bell') return `<svg ${s} fill="currentColor"><path d="M12 22a2.2 2.2 0 0 0 2.2-2H9.8A2.2 2.2 0 0 0 12 22zm6-6v-5a6 6 0 0 0-4.8-5.9V4a1.2 1.2 0 0 0-2.4 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>`;
+    if (kind === 'missed') return `<svg ${s} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l5 5 5-5"/><path d="M3 13V8h5"/><path d="M21 16.5c-2.5-1.5-5.5-2.3-9-2.3-2 0-3.8.3-5.4.8"/></svg>`;
+    if (kind === 'alarm') return `<svg ${s} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5v4l2.5 1.5M5 3L2 6m20 0l-3-3"/></svg>`;
+    if (kind === 'silent') return `<svg ${s} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13.7 21a2 2 0 0 1-3.4 0M18.6 18H4l1.5-2.5V10a6.5 6.5 0 0 1 1.1-3.6M10.4 4.2A6.5 6.5 0 0 1 18.5 10v3.5M2 2l20 20"/></svg>`;
+    if (kind === 'download') return `<svg ${s} fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-4l5 5 5-5M5 20h14"/></svg>`;
+    return `<svg ${s} fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 10h18"/></svg>`;
+  }
+
   function renderChatStreamHtml() {
+    const bar = getEffectivePhoneBar();
     const encHtml = state.showEncryptionBanner ? `
       <div class="wa-pill-row">
-        <div class="wa-enc-pill">🔒 Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them.</div>
+        <div class="wa-enc-pill">${escapeHtml(bar.encText)}</div>
       </div>
     ` : '';
 
@@ -1321,9 +1439,10 @@
         return `<div class="wa-pill-row"><div class="wa-date-pill">${escapeHtml(entry.label)}</div></div>`;
       }
       if (entry.type === 'manual_date') {
+        const isSysBanner = /^[🔒🔐🛡️]/.test(entry.msg.text || '');
         return `
           <div class="wa-pill-row" data-msg-id="${entry.msg.id}">
-            <div class="wa-date-pill">${escapeHtml(entry.msg.text)}</div>
+            <div class="${isSysBanner ? 'wa-enc-pill' : 'wa-date-pill'}">${escapeHtml(entry.msg.text)}</div>
             <div class="bubble-hover-bar">
               <button class="bhb-btn" data-p-act="up">↑</button>
               <button class="bhb-btn" data-p-act="down">↓</button>
@@ -1379,53 +1498,82 @@
     if (state.previewMode === 'mobile') {
       const osCls = state.mobileOS === 'ios' ? 'ios' : 'android';
       const hdrCls = (osCls === 'android' && state.androidHeader === 'modern') ? 'modern-header' : '';
+      const isModernAndroid = osCls === 'android' && state.androidHeader === 'modern';
       const isTyping = (state.contact.status || '').toLowerCase().includes('typing');
-      const netLabel = state.phoneBar.network === 'WiFiOnly' ? '' : state.phoneBar.network;
-      const batPct = Math.max(8, Math.min(100, state.phoneBar.battery));
+      const bar = getEffectivePhoneBar();
+      const netLabel = bar.networkLabel;
+      const batPct = bar.battery;
+      const notifsHtml = bar.notifs.length ? `
+        <span class="sb-notifs" style="margin-left:${bar.notifLeadGap}px;gap:${bar.notifItemGap}px;">
+          ${bar.notifs.map(k => `<span class="sb-notif-ico">${renderStatusNotifSvg(k)}</span>`).join('')}
+          ${bar.overflowDot ? '<span class="sb-overflow-dot"></span>' : ''}
+        </span>
+      ` : '';
+      const extraRightHtml = bar.extraRightIcon === 'alarm'
+        ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" style="opacity:0.85;"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5v4l2.5 1.5M5 3L2 6m20 0l-3-3"/></svg>'
+        : bar.extraRightIcon === 'silent'
+        ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" style="opacity:0.85;"><path d="M18.6 18H4l1.5-2.5V10a6.5 6.5 0 0 1 1.1-3.6M10.4 4.2A6.5 6.5 0 0 1 18.5 10v3.5M2 2l20 20"/></svg>'
+        : bar.extraRightIcon === 'bt'
+        ? '<svg width="10" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="opacity:0.85;"><path d="M6.5 6.5l11 11L12 22V2l5.5 5.5-11 11"/></svg>'
+        : '';
 
       const liveBarTime = getPhoneBarDisplayTime();
       const statusBarHtml = osCls === 'ios' ? `
         <div class="phone-statusbar">
           <div class="ios-island"></div>
-          <span style="font-weight:700;letter-spacing:-0.01em;">${escapeHtml(liveBarTime)}</span>
+          <span class="sb-left" style="gap:4px;">
+            <span style="font-weight:700;letter-spacing:-0.01em;">${escapeHtml(liveBarTime)}</span>
+            ${bar.iosLocation ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.88;"><polygon points="3,11 22,2 13,21 11,13"/></svg>' : ''}
+          </span>
           <div class="sb-right" style="gap:6px;">
             <svg width="15" height="11" viewBox="0 0 18 12" fill="currentColor">
               <rect x="1" y="8" width="2.6" height="4" rx="0.8"/>
               <rect x="5.2" y="5.5" width="2.6" height="6.5" rx="0.8"/>
               <rect x="9.4" y="3" width="2.6" height="9" rx="0.8"/>
-              <rect x="13.6" y="0.5" width="2.6" height="11.5" rx="0.8" opacity="0.38"/>
+              <rect x="13.6" y="0.5" width="2.6" height="11.5" rx="0.8" opacity="${bar.signalBars >= 4 ? '1' : '0.36'}"/>
             </svg>
-            ${state.phoneBar.showWifi ? `
-              <svg width="14" height="11" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-                <path d="M2 6a14 14 0 0 1 20 0"/><path d="M6 10.5a8.5 8.5 0 0 1 12 0"/><circle cx="12" cy="15.5" r="1.5" fill="currentColor" stroke="none"/>
+            ${bar.showWifi ? `
+              <svg width="14" height="11" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+                <path d="M2 6a14 14 0 0 1 20 0" opacity="${bar.wifiLevel >= 3 ? '1' : '0.35'}"/><path d="M6 10.5a8.5 8.5 0 0 1 12 0"/><circle cx="12" cy="15.5" r="1.5" fill="currentColor" stroke="none"/>
               </svg>
-            ` : (netLabel ? `<span style="font-size:10px;">${escapeHtml(netLabel)}</span>` : '')}
+            ` : (netLabel ? `<span style="font-size:10px;font-weight:600;">${escapeHtml(netLabel)}</span>` : '')}
             <span class="battery-pill">
               <span class="battery-icon"><span class="battery-fill" style="width:${batPct}%"></span></span>
+              ${bar.charging ? '<svg width="8" height="10" viewBox="0 0 12 16" fill="currentColor" style="opacity:0.92;"><polygon points="7,0 1,9 5.5,9 4.5,16 11,6.5 6.5,6.5"/></svg>' : ''}
             </span>
           </div>
         </div>
       ` : `
         <div class="phone-statusbar">
           <div class="android-camera"></div>
-          <span>${escapeHtml(liveBarTime)}</span>
+          <div class="sb-left">
+            <span style="font-weight:600;letter-spacing:-0.01em;">${escapeHtml(liveBarTime)}</span>
+            ${notifsHtml}
+          </div>
           <div class="sb-right">
-            <svg width="13" height="11" viewBox="0 0 14 12" fill="currentColor">
-              <polygon points="13,1 13,11 1,11" />
-            </svg>
-            ${netLabel ? `<span style="font-size:10px;opacity:0.9;">${escapeHtml(netLabel)}</span>` : ''}
-            ${state.phoneBar.showWifi ? `
-              <svg width="14" height="11" viewBox="0 0 24 18" fill="currentColor">
-                <path d="M12 16.5l9.5-10.5C18.8 3.6 15.5 2.5 12 2.5S5.2 3.6 2.5 6L12 16.5z"/>
+            ${extraRightHtml}
+            ${bar.showWifi ? `
+              <svg width="14" height="11" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M2.5 6.5a13.5 13.5 0 0 1 19 0" opacity="${bar.wifiLevel >= 3 ? '1' : '0.35'}"/>
+                <path d="M6.2 10.6a8.2 8.2 0 0 1 11.6 0"/>
+                <circle cx="12" cy="15.2" r="1.5" fill="currentColor" stroke="none"/>
               </svg>
             ` : ''}
+            <svg width="14" height="11" viewBox="0 0 16 12" fill="currentColor">
+              <rect x="1" y="8" width="2.4" height="3.5" rx="0.6"/>
+              <rect x="4.6" y="5.8" width="2.4" height="5.7" rx="0.6"/>
+              <rect x="8.2" y="3.5" width="2.4" height="8" rx="0.6"/>
+              <rect x="11.8" y="1" width="2.4" height="10.5" rx="0.6" opacity="${bar.signalBars >= 4 ? '1' : '0.34'}"/>
+            </svg>
+            ${netLabel ? `<span style="font-size:9.5px;font-weight:700;opacity:0.9;">${escapeHtml(netLabel)}</span>` : ''}
             <span class="battery-pill">
-              <span style="font-size:10px;opacity:0.85;">${state.phoneBar.battery}%</span>
+              ${bar.showPctText ? `<span style="font-size:10px;opacity:0.88;">${batPct}%</span>` : ''}
               <svg width="11" height="14" viewBox="0 0 12 16" fill="currentColor">
                 <rect x="3.5" y="0.5" width="5" height="2" rx="0.6"/>
                 <rect x="1.5" y="2.5" width="9" height="12.5" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/>
                 <rect x="2.6" y="${Math.round(3.5 + (1 - batPct / 100) * 10.5)}" width="6.8" height="${Math.round((batPct / 100) * 10.5)}" rx="0.6"/>
               </svg>
+              ${bar.charging ? '<svg width="7" height="10" viewBox="0 0 12 16" fill="currentColor" style="margin-left:-1px;opacity:0.9;"><polygon points="7,0 1,9 5.5,9 4.5,16 11,6.5 6.5,6.5"/></svg>' : ''}
             </span>
           </div>
         </div>
@@ -1448,13 +1596,13 @@
           </div>
           <div class="header-icons">
             <button class="icon-btn-flat" type="button" title="Video Call">
-              ${osCls === 'ios'
-                ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--wa-ios-tint)" stroke-width="1.9"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>'
-                : '<svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>'}
+              ${(osCls === 'ios' || isModernAndroid)
+                ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${osCls === 'ios' ? 'var(--wa-ios-tint)' : 'currentColor'}" stroke-width="1.85" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2.5"/><path d="M16 10l5-3v10l-5-3z"/></svg>`
+                : '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>'}
             </button>
             <button class="icon-btn-flat" type="button" title="Voice Call">
-              ${osCls === 'ios'
-                ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--wa-ios-tint)" stroke-width="1.9"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>'
+              ${(osCls === 'ios' || isModernAndroid)
+                ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${osCls === 'ios' ? 'var(--wa-ios-tint)' : 'currentColor'}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`
                 : '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>'}
             </button>
             ${osCls === 'android' ? `
@@ -1494,7 +1642,7 @@
           <div class="android-composer">
             <div class="android-input-pill">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
-              <input class="preview-text-input" id="previewMsgInput" type="text" placeholder="Type a message" />
+              <input class="preview-text-input" id="previewMsgInput" type="text" placeholder="${escapeHtml(bar.composerPlaceholder)}" />
               <button class="icon-btn-flat" data-preview-attach="1" title="Attach PDF / File" type="button">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
               </button>
@@ -1874,6 +2022,10 @@
     document.getElementById('inpBattery').value = state.phoneBar.battery;
     document.getElementById('selNetwork').value = state.phoneBar.network;
     document.getElementById('chkShowWifi').checked = state.phoneBar.showWifi;
+    const dynEl = document.getElementById('chkDynamicNotifs');
+    if (dynEl) dynEl.checked = state.phoneBar.dynamicNotifs !== false;
+    const autoVaryEl = document.getElementById('chkAutoVaryExport');
+    if (autoVaryEl) autoVaryEl.checked = state.phoneBar.autoVaryOnExport !== false;
     document.getElementById('inpIosUnread').value = state.iosUnreadCount ?? '';
 
     const syncBtn = document.getElementById('btnGitHubSync');
@@ -2033,6 +2185,139 @@
     return linesOut;
   }
 
+  function drawPhoneHandsetIcon(ctx, cx, cy, size, filled, color) {
+    const s = size / 24;
+    ctx.save();
+    ctx.translate(cx - size / 2, cy - size / 2);
+    ctx.scale(s, s);
+    ctx.beginPath();
+    ctx.moveTo(6.62, 10.79);
+    ctx.bezierCurveTo(8.06, 13.62, 10.38, 15.93, 13.21, 17.38);
+    ctx.lineTo(15.41, 15.18);
+    ctx.bezierCurveTo(15.68, 14.91, 16.08, 14.82, 16.43, 14.94);
+    ctx.bezierCurveTo(17.55, 15.31, 18.76, 15.51, 20.0, 15.51);
+    ctx.bezierCurveTo(20.55, 15.51, 21.0, 15.96, 21.0, 16.51);
+    ctx.lineTo(21.0, 20.0);
+    ctx.bezierCurveTo(21.0, 20.55, 20.55, 21.0, 20.0, 21.0);
+    ctx.bezierCurveTo(10.61, 21.0, 3.0, 13.39, 3.0, 4.0);
+    ctx.bezierCurveTo(3.0, 3.45, 3.45, 3.0, 4.0, 3.0);
+    ctx.lineTo(7.5, 3.0);
+    ctx.bezierCurveTo(8.05, 3.0, 8.5, 3.45, 8.5, 4.0);
+    ctx.bezierCurveTo(8.5, 5.25, 8.7, 6.45, 9.07, 7.57);
+    ctx.bezierCurveTo(9.18, 7.92, 9.10, 8.31, 8.82, 8.59);
+    ctx.lineTo(6.62, 10.79);
+    ctx.closePath();
+    if (filled) {
+      ctx.fillStyle = color;
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.9 / s;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawVideoCamIcon(ctx, cx, cy, size, filled, color) {
+    const s = size / 24;
+    ctx.save();
+    ctx.translate(cx - size / 2, cy - size / 2);
+    ctx.scale(s, s);
+    roundRectPath(ctx, 2, 6, 13.5, 12, 2.4);
+    if (filled) {
+      ctx.fillStyle = color;
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.9 / s;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(15.5, 10);
+    ctx.lineTo(21.5, 6.8);
+    ctx.lineTo(21.5, 17.2);
+    ctx.lineTo(15.5, 14);
+    ctx.closePath();
+    if (filled) {
+      ctx.fill();
+    } else {
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawWifiArcsCanvas(ctx, cx, baseY, level, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, baseY - 1, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.45;
+    ctx.beginPath();
+    ctx.arc(cx, baseY - 0.8, 4.6, -Math.PI * 0.78, -Math.PI * 0.22);
+    ctx.stroke();
+    ctx.globalAlpha = level >= 3 ? 1 : 0.34;
+    ctx.beginPath();
+    ctx.arc(cx, baseY - 0.8, 8.1, -Math.PI * 0.78, -Math.PI * 0.22);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawStatusNotifCanvas(ctx, kind, cx, cy, color) {
+    const size = 10;
+    const s = size / 24;
+    ctx.save();
+    ctx.translate(cx - size / 2, cy - size / 2);
+    ctx.scale(s, s);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.2 / s;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = 0.88;
+    if (kind === 'whatsapp') {
+      ctx.beginPath();
+      ctx.arc(12, 11.5, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(5.5, 17); ctx.lineTo(3.5, 21.5); ctx.lineTo(8.8, 19.5); ctx.fill();
+    } else if (kind === 'mail') {
+      roundRectPath(ctx, 2.5, 5, 19, 14, 2);
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(3, 7); ctx.lineTo(12, 13.5); ctx.lineTo(21, 7); ctx.stroke();
+    } else if (kind === 'bell') {
+      ctx.beginPath();
+      ctx.arc(12, 10.5, 5.5, Math.PI, 0);
+      ctx.lineTo(19, 16.5); ctx.lineTo(5, 16.5); ctx.closePath();
+      ctx.fill();
+      ctx.beginPath(); ctx.arc(12, 19.5, 2, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === 'missed') {
+      ctx.beginPath(); ctx.moveTo(3, 8); ctx.lineTo(8.5, 13.5); ctx.lineTo(15, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(3, 13); ctx.lineTo(3, 8); ctx.lineTo(8, 8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4, 18.5); ctx.quadraticCurveTo(12, 14, 20, 18.5); ctx.stroke();
+    } else if (kind === 'alarm') {
+      ctx.beginPath(); ctx.arc(12, 13, 7.2, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(12, 9.5); ctx.lineTo(12, 13.2); ctx.lineTo(14.8, 14.8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(5, 3.5); ctx.lineTo(2.5, 6); ctx.moveTo(19, 3.5); ctx.lineTo(21.5, 6); ctx.stroke();
+    } else if (kind === 'silent') {
+      ctx.beginPath(); ctx.arc(12, 11, 5.5, Math.PI, 0); ctx.lineTo(18.5, 17); ctx.lineTo(5.5, 17); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(3, 3); ctx.lineTo(21, 21); ctx.stroke();
+    } else if (kind === 'download') {
+      ctx.beginPath(); ctx.moveTo(12, 4); ctx.lineTo(12, 15.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(7, 11); ctx.lineTo(12, 16); ctx.lineTo(17, 11); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4.5, 20); ctx.lineTo(19.5, 20); ctx.stroke();
+    } else {
+      roundRectPath(ctx, 3, 4.5, 18, 16.5, 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(8, 2.5); ctx.lineTo(8, 6); ctx.moveTo(16, 2.5); ctx.lineTo(16, 6); ctx.moveTo(3, 10); ctx.lineTo(21, 10); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   async function exportChatPNG(fullLength = false) {
     showToast('Rendering PNG screenshot...');
     const theme = getResolvedTheme();
@@ -2040,6 +2325,8 @@
     const isGlass = theme.isGlass;
     const isWeb = state.previewMode === 'web';
     const isIos = !isWeb && state.mobileOS === 'ios';
+    const isModernAndroid = !isWeb && !isIos && state.androidHeader === 'modern';
+    const bar = getEffectivePhoneBar();
     const colors = {
       bg: theme.bg,
       statusBg: theme.statusBg,
@@ -2094,7 +2381,7 @@
     let curY = 12;
 
     if (state.showEncryptionBanner) {
-      const encText = 'Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them.';
+      const encText = bar.encText || ENC_VARIANTS[0];
       const encLines = measureAndWrapFormattedText(mCtx, encText, chatW - 90, '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
       const h = encLines.length * 15 + 14;
       itemsLayout.push({ kind: 'enc', y: curY, h, lines: encLines });
@@ -2105,12 +2392,20 @@
     renderEntries.forEach(entry => {
       if (entry.type === 'auto_date' || entry.type === 'manual_date') {
         const label = entry.type === 'auto_date' ? entry.label : (entry.msg.text || '');
-        mCtx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-        const tw = mCtx.measureText(label.toUpperCase()).width;
-        const w = Math.min(chatW - 40, tw + 24);
-        const h = 24;
-        itemsLayout.push({ kind: 'date', label, y: curY, w, h });
-        curY += h + 10;
+        const isSysBanner = entry.type === 'manual_date' && /^[🔒🔐🛡️]/.test(label);
+        if (isSysBanner || label.length > 34) {
+          const lines = measureAndWrapFormattedText(mCtx, label, chatW - 90, '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif');
+          const h = lines.length * 15 + 14;
+          itemsLayout.push({ kind: isSysBanner ? 'enc' : 'date_multi', label, lines, y: curY, w: Math.min(chatW - 44, 340), h });
+          curY += h + 10;
+        } else {
+          mCtx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+          const tw = mCtx.measureText(label.toUpperCase()).width;
+          const w = Math.min(chatW - 40, tw + 24);
+          const h = 24;
+          itemsLayout.push({ kind: 'date', label, y: curY, w, h });
+          curY += h + 10;
+        }
         return;
       }
 
@@ -2165,9 +2460,9 @@
         } else if (att.type === 'pdf') {
           const docW = isWeb ? 270 : 245;
           const stripH = att.showPreviewStrip ? 50 : 0;
-          attLayout = { type: 'pdf', w: docW, h: 58 + stripH, stripH };
+          attLayout = { type: 'pdf', w: docW, h: 54 + stripH, stripH };
           contentW = Math.max(contentW, docW);
-          h += (58 + stripH) + (hasText ? 6 : 18);
+          h += (54 + stripH) + (hasText ? 6 : 12);
         } else if (att.type === 'audio') {
           const vW = 230;
           attLayout = { type: 'audio', w: vW, h: 48 };
@@ -2232,10 +2527,10 @@
     const ctx = canvas.getContext('2d');
     ctx.scale(dpr, dpr);
 
-    // 1. Chat Background (spans full height in Glass / iOS modes so translucent chrome blurs nicely)
+    // 1. Chat Background (extends cleanly through mobile bottom composer & nav bar)
     const fullBleedBg = isGlass || isIos;
     const bgY = fullBleedBg ? 0 : topChromeH;
-    const bgH = fullBleedBg ? totalH : drawBodyH;
+    const bgH = fullBleedBg ? totalH : (isWeb ? drawBodyH : totalH - topChromeH);
     ctx.fillStyle = colors.bg;
     ctx.fillRect(sidebarW, bgY, chatW, bgH);
 
@@ -2289,13 +2584,13 @@
       const y = topChromeH + it.y - scrollOffset;
       if (y + it.h < topChromeH - 20 || y > topChromeH + drawBodyH + 20) return;
 
-      if (it.kind === 'enc') {
+      if (it.kind === 'enc' || it.kind === 'date_multi') {
         const bw = Math.min(chatW - 44, 340);
         const bx = sidebarW + (chatW - bw) / 2;
-        ctx.fillStyle = colors.encBg;
+        ctx.fillStyle = it.kind === 'enc' ? colors.encBg : colors.pillBg;
         roundRectPath(ctx, bx, y, bw, it.h, 8);
         ctx.fill();
-        ctx.fillStyle = colors.encText;
+        ctx.fillStyle = it.kind === 'enc' ? colors.encText : colors.pillText;
         ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.textAlign = 'center';
         it.lines.forEach((ln, li) => {
@@ -2358,13 +2653,15 @@
       } else if (!isIos && it.isNewGroup) {
         ctx.beginPath();
         if (isMe) {
-          ctx.moveTo(bx + it.w, y);
-          ctx.lineTo(bx + it.w + 8, y);
-          ctx.lineTo(bx + it.w, y + 11);
+          ctx.moveTo(bx + it.w - 1, y);
+          ctx.lineTo(bx + it.w + 5.5, y);
+          ctx.quadraticCurveTo(bx + it.w + 7, y + 0.8, bx + it.w + 5, y + 3);
+          ctx.lineTo(bx + it.w - 1, y + 10.5);
         } else {
-          ctx.moveTo(bx, y);
-          ctx.lineTo(bx - 8, y);
-          ctx.lineTo(bx, y + 11);
+          ctx.moveTo(bx + 1, y);
+          ctx.lineTo(bx - 5.5, y);
+          ctx.quadraticCurveTo(bx - 7, y + 0.8, bx - 5, y + 3);
+          ctx.lineTo(bx + 1, y + 10.5);
         }
         ctx.closePath();
         ctx.fill();
@@ -2455,21 +2752,29 @@
             ctx.fillText('Page 1 Preview', bx + padX + 8, curInnerY + 41);
           }
           ctx.fillStyle = colors.cardInner;
-          roundRectPath(ctx, bx + padX, curInnerY + sh, dw, 54, sh > 0 ? { tl: 0, tr: 0, bl: 6, br: 6 } : 6);
+          roundRectPath(ctx, bx + padX, curInnerY + sh, dw, 50, sh > 0 ? { tl: 0, tr: 0, bl: 6, br: 6 } : 6);
           ctx.fill();
           ctx.fillStyle = badgeColor;
-          roundRectPath(ctx, bx + padX + 8, curInnerY + sh + 8, 29, 36, 4);
+          roundRectPath(ctx, bx + padX + 8, curInnerY + sh + 7, 29, 36, 4);
+          ctx.fill();
+          // Folded top-right corner on PDF badge
+          ctx.fillStyle = 'rgba(255,255,255,0.38)';
+          ctx.beginPath();
+          ctx.moveTo(bx + padX + 28, curInnerY + sh + 7);
+          ctx.lineTo(bx + padX + 37, curInnerY + sh + 16);
+          ctx.lineTo(bx + padX + 28, curInnerY + sh + 16);
+          ctx.closePath();
           ctx.fill();
           ctx.fillStyle = '#fff';
           ctx.font = '800 8.5px sans-serif';
-          ctx.fillText(ext, bx + padX + 13, curInnerY + sh + 36);
+          ctx.fillText(ext, bx + padX + 13, curInnerY + sh + 34);
           ctx.fillStyle = colors.text;
           ctx.font = '600 13px -apple-system, sans-serif';
-          ctx.fillText((m.attachment.name || 'Document.pdf').slice(0, 26), bx + padX + 45, curInnerY + sh + 24);
+          ctx.fillText((m.attachment.name || 'Document.pdf').slice(0, 26), bx + padX + 45, curInnerY + sh + 22);
           ctx.fillStyle = colors.meta;
           ctx.font = '11px -apple-system, sans-serif';
-          ctx.fillText((m.attachment.sizeText || '').slice(0, 32), bx + padX + 45, curInnerY + sh + 41);
-          curInnerY += 58 + sh;
+          ctx.fillText((m.attachment.sizeText || '').slice(0, 32), bx + padX + 45, curInnerY + sh + 38);
+          curInnerY += 54 + sh;
         } else if (al.type === 'audio') {
           const bars = [6,12,18,10,16,20,9,14,19,12,7,15,21,13,8,17,11,14,9,16];
           ctx.fillStyle = colors.meta;
@@ -2562,30 +2867,48 @@
         ctx.fillStyle = colors.headerText;
         ctx.font = '700 12px -apple-system, sans-serif';
         ctx.fillText(exportClockStr, 20, 22);
+        if (bar.iosLocation) {
+          const clkW = ctx.measureText(exportClockStr).width;
+          ctx.save();
+          ctx.translate(20 + clkW + 4, 13.5);
+          ctx.scale(9 / 24, 9 / 24);
+          ctx.beginPath();
+          ctx.moveTo(3, 11); ctx.lineTo(22, 2); ctx.lineTo(13, 21); ctx.lineTo(11, 13); ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
 
         const bxRight = chatW - 20;
-        // Horizontal iOS battery
-        roundRectPath(ctx, bxRight - 21, 13, 19, 10, 2.5);
+        const batX = bar.charging ? bxRight - 27 : bxRight - 21;
+        roundRectPath(ctx, batX, 13, 19, 10, 2.5);
         ctx.strokeStyle = colors.headerText;
         ctx.lineWidth = 1.2;
         ctx.stroke();
         ctx.fillStyle = colors.headerText;
-        ctx.fillRect(bxRight - 1.5, 16, 1.8, 4);
-        const batPct = Math.max(8, Math.min(100, state.phoneBar.battery));
-        roundRectPath(ctx, bxRight - 19, 15, Math.round(15 * batPct / 100), 6, 1.2);
+        ctx.fillRect(batX + 19.5, 16, 1.8, 4);
+        roundRectPath(ctx, batX + 2, 15, Math.max(2, Math.round(15 * bar.battery / 100)), 6, 1.2);
         ctx.fill();
-        if (state.phoneBar.showWifi) {
-          const wx = bxRight - 32;
+        if (bar.charging) {
+          ctx.save();
+          ctx.translate(bxRight - 7, 13);
+          ctx.scale(0.6, 0.6);
           ctx.beginPath();
-          ctx.moveTo(wx, 22);
-          ctx.lineTo(wx - 6.5, 14);
-          ctx.quadraticCurveTo(wx, 11, wx + 6.5, 14);
-          ctx.closePath();
-          ctx.fill();
+          ctx.moveTo(7, 0); ctx.lineTo(1, 9); ctx.lineTo(5.5, 9); ctx.lineTo(4.5, 16); ctx.lineTo(11, 6.5); ctx.lineTo(6.5, 6.5);
+          ctx.closePath(); ctx.fill();
+          ctx.restore();
         }
-        const sigBase = bxRight - (state.phoneBar.showWifi ? 55 : 40);
+        const netAnchor = batX - 7;
+        if (bar.showWifi) {
+          drawWifiArcsCanvas(ctx, netAnchor - 6, 21.5, bar.wifiLevel, colors.headerText);
+        } else if (bar.networkLabel) {
+          ctx.font = '700 10px -apple-system, sans-serif';
+          ctx.textAlign = 'right';
+          ctx.fillText(bar.networkLabel, netAnchor, 21);
+          ctx.textAlign = 'left';
+        }
+        const sigBase = netAnchor - (bar.showWifi ? 30 : (bar.networkLabel ? 36 : 20));
         for (let bi = 0; bi < 4; bi++) {
-          ctx.globalAlpha = bi < 3 ? 1 : 0.35;
+          ctx.globalAlpha = bi < bar.signalBars ? 1 : 0.34;
           roundRectPath(ctx, sigBase + bi * 3.6, 19 - bi * 2, 2.4, 3.5 + bi * 2, 0.7);
           ctx.fill();
         }
@@ -2593,37 +2916,87 @@
       } else {
         ctx.fillStyle = colors.statusBg;
         ctx.fillRect(sidebarW, 0, chatW, hdrOffset);
-        ctx.fillStyle = colors.statusText || colors.headerText;
+        const sbColor = colors.statusText || colors.headerText;
+        ctx.fillStyle = sbColor;
         ctx.font = '600 11.5px -apple-system, sans-serif';
-        ctx.fillText(exportClockStr, 18, 18);
+        ctx.fillText(exportClockStr, 17, 17.5);
+        const clockW = ctx.measureText(exportClockStr).width;
 
-        const batPct = Math.max(8, Math.min(100, state.phoneBar.battery));
-        const bxRight = chatW - 18;
-        roundRectPath(ctx, bxRight - 10, 8, 8, 11, 1.5);
-        ctx.strokeStyle = colors.statusText || colors.headerText;
+        // Dynamic status bar notification icons on left (Android)
+        if (bar.notifs.length) {
+          let nx = 17 + clockW + bar.notifLeadGap + 4;
+          bar.notifs.forEach(kind => {
+            drawStatusNotifCanvas(ctx, kind, nx, 13.5, sbColor);
+            nx += 10 + bar.notifItemGap;
+          });
+          if (bar.overflowDot) {
+            ctx.beginPath();
+            ctx.arc(nx - 1, 13.5, 1.4, 0, Math.PI * 2);
+            ctx.globalAlpha = 0.75;
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        // Subtle Android pinhole camera dot centered at top
+        ctx.fillStyle = '#080c11';
+        ctx.beginPath(); ctx.arc(chatW / 2, 13, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 0.8; ctx.stroke();
+
+        // Right status icons (Dynamic Battery % + Battery + Network + Signal + Wi-Fi + Extra badge)
+        ctx.fillStyle = sbColor;
+        let rx = chatW - 18;
+        if (bar.charging) {
+          ctx.save();
+          ctx.translate(rx - 7.5, 8.5);
+          ctx.scale(0.62, 0.62);
+          ctx.beginPath();
+          ctx.moveTo(7, 0); ctx.lineTo(1, 9); ctx.lineTo(5.5, 9); ctx.lineTo(4.5, 16); ctx.lineTo(11, 6.5); ctx.lineTo(6.5, 6.5);
+          ctx.closePath(); ctx.fill();
+          ctx.restore();
+          rx -= 9;
+        }
+        roundRectPath(ctx, rx - 8.5, 7.8, 8.5, 11.2, 1.5);
+        ctx.strokeStyle = sbColor;
         ctx.lineWidth = 1.2;
         ctx.stroke();
-        ctx.fillStyle = colors.statusText || colors.headerText;
-        ctx.fillRect(bxRight - 8, 6.5, 4, 1.5);
-        const fillH = Math.round(9 * batPct / 100);
-        ctx.fillRect(bxRight - 9, 18 - fillH, 6, fillH);
+        ctx.fillRect(rx - 6.2, 6.2, 4, 1.6);
+        const fillH = Math.max(1.5, Math.round(9.2 * bar.battery / 100));
+        ctx.fillRect(rx - 7.3, 18 - fillH, 6.1, fillH);
+        rx -= 13;
 
-        if (state.phoneBar.showWifi) {
-          const wx = bxRight - 24;
-          ctx.beginPath();
-          ctx.moveTo(wx, 18);
-          ctx.lineTo(wx - 7, 9);
-          ctx.quadraticCurveTo(wx, 6, wx + 7, 9);
-          ctx.closePath();
+        if (bar.showPctText) {
+          const pctStr = `${bar.battery}%`;
+          ctx.font = '600 10px -apple-system, sans-serif';
+          const pw = ctx.measureText(pctStr).width;
+          ctx.fillText(pctStr, rx - pw, 17);
+          rx -= (pw + 5);
+        }
+
+        if (bar.networkLabel) {
+          ctx.font = '700 9.5px -apple-system, sans-serif';
+          const nw = ctx.measureText(bar.networkLabel).width;
+          ctx.fillText(bar.networkLabel, rx - nw, 17);
+          rx -= (nw + 5);
+        }
+
+        // Stepped 4-bar cellular signal
+        const sigX = rx - 14;
+        for (let bi = 0; bi < 4; bi++) {
+          ctx.globalAlpha = bi < bar.signalBars ? 1 : 0.34;
+          roundRectPath(ctx, sigX + bi * 3.4, 15.8 - bi * 2.1, 2.2, 2.6 + bi * 2.1, 0.5);
           ctx.fill();
         }
-        const txSig = bxRight - (state.phoneBar.showWifi ? 38 : 18);
-        ctx.beginPath();
-        ctx.moveTo(txSig, 8);
-        ctx.lineTo(txSig, 18);
-        ctx.lineTo(txSig - 10, 18);
-        ctx.closePath();
-        ctx.fill();
+        ctx.globalAlpha = 1;
+        rx = sigX - 5;
+
+        if (bar.showWifi) {
+          drawWifiArcsCanvas(ctx, rx - 6, 17.5, bar.wifiLevel, sbColor);
+          rx -= 16;
+        }
+        if (bar.extraRightIcon) {
+          drawStatusNotifCanvas(ctx, bar.extraRightIcon, rx - 5, 13.5, sbColor);
+        }
       }
     }
 
@@ -2648,48 +3021,62 @@
     ctx.restore();
 
     if (!isWeb) {
-      ctx.strokeStyle = isIos ? theme.iosTint : colors.headerText;
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(21, hdrOffset + 21); ctx.lineTo(13, hdrOffset + 28); ctx.lineTo(21, hdrOffset + 35); ctx.stroke();
-      if (iosUnreadStr) {
-        ctx.fillStyle = theme.iosTint;
-        ctx.font = '500 13.5px -apple-system, sans-serif';
-        ctx.fillText(iosUnreadStr, 25, hdrOffset + 33);
+      const cy = hdrOffset + 28;
+      if (isIos) {
+        ctx.strokeStyle = theme.iosTint;
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(20, cy - 7); ctx.lineTo(12.5, cy); ctx.lineTo(20, cy + 7); ctx.stroke();
+        if (iosUnreadStr) {
+          ctx.fillStyle = theme.iosTint;
+          ctx.font = '500 13.5px -apple-system, sans-serif';
+          ctx.fillText(iosUnreadStr, 25, hdrOffset + 33);
+        }
+      } else {
+        // Real WhatsApp Android horizontal back arrow (←)
+        ctx.strokeStyle = colors.headerText;
+        ctx.lineWidth = 2.1;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(24, cy); ctx.lineTo(12, cy);
+        ctx.moveTo(17.5, cy - 5.5); ctx.lineTo(12, cy); ctx.lineTo(17.5, cy + 5.5);
+        ctx.stroke();
       }
     }
 
     ctx.fillStyle = colors.headerText;
     ctx.font = '600 15px -apple-system, sans-serif';
-    ctx.fillText(state.contact.name || 'Contact', avX + 46, hdrOffset + 25);
+    ctx.fillText(state.contact.name || 'Contact', avX + 44, hdrOffset + 25);
     ctx.fillStyle = (state.contact.status || '').toLowerCase().includes('typing') ? '#25d366' : colors.headerSub;
     ctx.font = '11.5px -apple-system, sans-serif';
-    ctx.fillText(state.contact.status || 'online', avX + 46, hdrOffset + 41);
+    ctx.fillText(state.contact.status || 'online', avX + 44, hdrOffset + 41);
 
-    // Header right icons (iOS outline vs Android solid)
-    ctx.strokeStyle = isIos ? theme.iosTint : colors.headerText;
-    ctx.fillStyle = isIos ? theme.iosTint : colors.headerText;
-    ctx.lineWidth = 1.6;
+    // Header right icons (authentic real WhatsApp Video & Voice Call handset icons)
     const hIconY = hdrOffset + 28;
+    const hdrIconColor = isIos ? theme.iosTint : colors.headerText;
+    ctx.strokeStyle = hdrIconColor;
+    ctx.fillStyle = hdrIconColor;
     if (isWeb) {
       ctx.strokeStyle = colors.headerSub;
       ctx.fillStyle = colors.headerSub;
+      ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(totalW - 52, hIconY, 6, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(totalW - 47, hIconY + 5); ctx.lineTo(totalW - 43, hIconY + 9); ctx.stroke();
     } else if (isIos) {
-      roundRectPath(ctx, totalW - 82, hIconY - 5, 13, 10, 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(totalW - 69, hIconY - 2); ctx.lineTo(totalW - 64, hIconY - 5); ctx.lineTo(totalW - 64, hIconY + 5); ctx.lineTo(totalW - 69, hIconY + 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(totalW - 32, hIconY, 6, 0.4, 2.7); ctx.stroke();
+      drawVideoCamIcon(ctx, totalW - 68, hIconY, 19, false, hdrIconColor);
+      drawPhoneHandsetIcon(ctx, totalW - 29, hIconY, 18, false, hdrIconColor);
     } else {
-      roundRectPath(ctx, totalW - 92, hIconY - 5.5, 13, 11, 2); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(totalW - 79, hIconY - 1); ctx.lineTo(totalW - 73, hIconY - 5); ctx.lineTo(totalW - 73, hIconY + 5); ctx.lineTo(totalW - 79, hIconY + 1); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.arc(totalW - 49, hIconY, 6.5, 0.35, 2.75); ctx.lineWidth = 2.6; ctx.stroke();
-      ctx.lineWidth = 1.6;
+      const solidIcons = !isModernAndroid;
+      drawVideoCamIcon(ctx, totalW - 92, hIconY, 19.5, solidIcons, hdrIconColor);
+      drawPhoneHandsetIcon(ctx, totalW - 52, hIconY, 17.5, solidIcons, hdrIconColor);
     }
     if (!isIos) {
-      ctx.beginPath(); ctx.arc(totalW - 22, hIconY - 5, 1.5, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(totalW - 22, hIconY, 1.5, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(totalW - 22, hIconY + 5, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = isWeb ? colors.headerSub : hdrIconColor;
+      ctx.beginPath(); ctx.arc(totalW - 21, hIconY - 5, 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(totalW - 21, hIconY, 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(totalW - 21, hIconY + 5, 1.6, 0, Math.PI * 2); ctx.fill();
     }
 
     // 4. Bottom Composer Chrome
@@ -2697,10 +3084,21 @@
     if (isIos || isWeb) {
       ctx.fillStyle = colors.composerBg;
       ctx.fillRect(sidebarW, compY, chatW, bottomChromeH);
+      ctx.fillStyle = colors.border;
+      ctx.fillRect(sidebarW, compY, chatW, 1);
+    } else {
+      // Subtle bottom scrim for Android gesture nav bar so pill never sits on white
+      const navScrim = ctx.createLinearGradient(0, compY, 0, totalH);
+      navScrim.addColorStop(0, 'rgba(0,0,0,0)');
+      navScrim.addColorStop(0.75, isDark ? 'rgba(0,0,0,0.16)' : 'rgba(0,0,0,0.03)');
+      navScrim.addColorStop(1, isDark ? 'rgba(0,0,0,0.28)' : 'rgba(0,0,0,0.06)');
+      ctx.fillStyle = navScrim;
+      ctx.fillRect(sidebarW, compY, chatW, bottomChromeH);
     }
     if (isIos) {
       ctx.strokeStyle = theme.iosTint;
       ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(20, compY + 16); ctx.lineTo(20, compY + 30); ctx.moveTo(13, compY + 23); ctx.lineTo(27, compY + 23); ctx.stroke();
       ctx.fillStyle = colors.inputBg;
       roundRectPath(ctx, 38, compY + 7, chatW - 114, 33, 16.5);
@@ -2708,6 +3106,11 @@
       ctx.fillStyle = colors.headerSub;
       ctx.font = '13.5px -apple-system, sans-serif';
       ctx.fillText('Message', 52, compY + 28);
+      // Sticker icon inside iOS pill
+      ctx.strokeStyle = colors.headerSub;
+      ctx.lineWidth = 1.4;
+      roundRectPath(ctx, chatW - 98, compY + 17, 13, 13, 3); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(chatW - 89, compY + 17); ctx.lineTo(chatW - 89, compY + 21); ctx.lineTo(chatW - 85, compY + 21); ctx.stroke();
       // Camera & Mic icons
       ctx.strokeStyle = theme.iosTint;
       ctx.lineWidth = 1.7;
@@ -2723,32 +3126,88 @@
       ctx.fill();
       ctx.globalAlpha = 1;
     } else {
-      const pillX = isWeb ? sidebarW + 42 : sidebarW + 10;
-      const pillW = isWeb ? chatW - 94 : chatW - 64;
+      const pillX = isWeb ? sidebarW + 46 : sidebarW + 9;
+      const pillW = isWeb ? chatW - 98 : chatW - 62;
+      const pillTop = compY + 5;
+      const pillH = 38;
+      const pillCy = pillTop + pillH / 2;
+      if (!isWeb) {
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        roundRectPath(ctx, pillX, pillTop + 1, pillW, pillH, 19);
+        ctx.fill();
+      }
       ctx.fillStyle = colors.inputBg;
-      roundRectPath(ctx, pillX, compY + 7, pillW, 38, isWeb ? 9 : 19);
+      roundRectPath(ctx, pillX, pillTop, pillW, pillH, isWeb ? 9 : 19);
       ctx.fill();
-      ctx.fillStyle = colors.headerSub;
+
+      const icoCol = colors.headerSub;
+      if (!isWeb) {
+        // Left Emoji Smiley inside Android pill
+        ctx.save();
+        ctx.strokeStyle = icoCol;
+        ctx.fillStyle = icoCol;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(pillX + 19, pillCy, 7.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(pillX + 16.5, pillCy - 1.5, 1, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pillX + 21.5, pillCy - 1.5, 1, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(pillX + 19, pillCy + 0.5, 4, 0.25, Math.PI - 0.25); ctx.stroke();
+
+        // Right Paperclip & Camera icons inside Android pill
+        const camX = pillX + pillW - 19;
+        roundRectPath(ctx, camX - 7, pillCy - 5, 14, 10.5, 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(camX, pillCy + 0.2, 2.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillRect(camX - 2.5, pillCy - 6.8, 5, 1.8);
+
+        const clipX = pillX + pillW - 44;
+        ctx.save();
+        ctx.translate(clipX, pillCy);
+        ctx.rotate(-Math.PI / 4);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-4, 2); ctx.lineTo(3, 2);
+        ctx.arc(3, 0, 2, Math.PI / 2, -Math.PI / 2, true);
+        ctx.lineTo(-4, -2);
+        ctx.arc(-4, 0.5, 2.5, -Math.PI / 2, Math.PI / 2, true);
+        ctx.lineTo(1.5, 3);
+        ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+      } else {
+        // Web left smiley + plus icons outside box
+        ctx.strokeStyle = icoCol;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(sidebarW + 17, pillCy, 7.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(sidebarW + 31, pillCy - 5.5); ctx.lineTo(sidebarW + 31, pillCy + 5.5); ctx.moveTo(sidebarW + 25.5, pillCy); ctx.lineTo(sidebarW + 36.5, pillCy); ctx.stroke();
+      }
+
+      ctx.fillStyle = icoCol;
       ctx.font = '13.5px -apple-system, sans-serif';
-      ctx.fillText('Type a message', pillX + (isWeb ? 14 : 36), compY + 31);
+      ctx.fillText(isWeb ? 'Type a message' : bar.composerPlaceholder, pillX + (isWeb ? 14 : 34), pillCy + 4.5);
+
+      // Right FAB / Send button
+      const fabCx = totalW - 27;
+      const fabCy = pillCy;
       ctx.fillStyle = colors.accent;
       ctx.beginPath();
-      ctx.arc(totalW - 28, compY + 26, 18, 0, Math.PI * 2);
+      ctx.arc(fabCx, fabCy, 18.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fff';
       if (isWeb) {
         ctx.font = '14px sans-serif';
-        ctx.fillText('➤', totalW - 34, compY + 31);
+        ctx.fillText('➤', fabCx - 6, fabCy + 5);
       } else {
-        roundRectPath(ctx, totalW - 30.5, compY + 18, 5, 9, 2.5);
+        roundRectPath(ctx, fabCx - 2.5, fabCy - 7.5, 5, 9, 2.5);
         ctx.fill();
         ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.arc(totalW - 28, compY + 24.5, 5, 0, Math.PI); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(totalW - 28, compY + 29.5); ctx.lineTo(totalW - 28, compY + 33); ctx.stroke();
+        ctx.lineWidth = 1.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(fabCx, fabCy - 1, 5, 0.1, Math.PI - 0.1); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(fabCx, fabCy + 4); ctx.lineTo(fabCx, fabCy + 7.5); ctx.stroke();
+
+        // Android system gesture indicator centered at bottom
         ctx.fillStyle = colors.text;
-        ctx.globalAlpha = 0.72;
-        roundRectPath(ctx, chatW / 2 - 36, totalH - 8, 72, 3, 1.5);
+        ctx.globalAlpha = 0.56;
+        roundRectPath(ctx, chatW / 2 - 36, totalH - 7, 72, 3, 1.5);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
@@ -2831,6 +3290,9 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       showToast('Screenshot PNG downloaded!');
+      if (state.phoneBar && state.phoneBar.autoVaryOnExport !== false && state.phoneBar.dynamicNotifs !== false) {
+        bumpStatusSeed(false);
+      }
     }, 'image/png');
   }
 
@@ -2853,6 +3315,17 @@
       state.composerRole = btn.dataset.role;
       syncComposerControls();
       renderPreview(false);
+    });
+
+    document.querySelectorAll('[data-sys-pill]').forEach(btn => {
+      btn.onclick = () => {
+        state.composerRole = 'date';
+        const firstContact = (state.contact.name || 'Contact').split(' ')[0];
+        const msg = btn.dataset.sysPill
+          .replace('{now}', getSystemClockStr(state.timeFormat))
+          .replace('{contact}', firstContact);
+        sendMessageFromComposer(msg);
+      };
     });
 
     // Composer Date controls
@@ -3146,6 +3619,10 @@
     document.getElementById('inpBattery').oninput = (e) => { state.phoneBar.battery = Number(e.target.value || 92); saveState(); renderPreview(false); };
     document.getElementById('selNetwork').onchange = (e) => { state.phoneBar.network = e.target.value; saveState(); renderPreview(false); };
     document.getElementById('chkShowWifi').onchange = (e) => { state.phoneBar.showWifi = e.target.checked; saveState(); renderPreview(false); };
+    document.getElementById('chkDynamicNotifs').onchange = (e) => { state.phoneBar.dynamicNotifs = e.target.checked; saveState(); renderPreview(false); };
+    document.getElementById('chkAutoVaryExport').onchange = (e) => { state.phoneBar.autoVaryOnExport = e.target.checked; saveState(); };
+    document.getElementById('btnVaryNotifsNow').onclick = () => bumpStatusSeed(true);
+    document.getElementById('btnToolbarVary').onclick = () => bumpStatusSeed(true);
 
     document.getElementById('btnZoomOut').onclick = () => { state.zoom = Math.max(55, state.zoom - 10); applyZoom(); saveState(); };
     document.getElementById('btnZoomIn').onclick = () => { state.zoom = Math.min(140, state.zoom + 10); applyZoom(); saveState(); };
