@@ -1,26 +1,37 @@
 # whatsupm
 
-Single-file **WhatsApp Mimic Chat Studio** (whatsapp-mimic-chat.html / index.html) with live Mobile (Android & iOS) and WhatsApp Web desktop previews, authentic themes, and offline PNG screenshot export.
+**WA Mimic Studio** — WhatsApp Mimic Chat Studio with live Mobile (**Android** & **iOS**) and **WhatsApp Web** desktop previews, Light / Dark / OLED / Dark Glass / Light Glass themes, live system clock sync, and offline high-DPI PNG screenshot export.
 
-## Features
+## Architecture: Thin Shared HTML + Private GitHub Core
 
-- **Single Offline HTML File**: Works standalone by opening whatsapp-mimic-chat.html (all icons and doodle textures are self-contained; ssets/ provides standalone texture support files).
-- **Platforms**:
-  - **Android**: Classic / Minimal headers, filled signal/Wi-Fi/battery status bar, solid video/call/menu icons, floating pill composer with dynamic mic/send FAB, and gesture indicator.
-  - **iOS (iPhone)**: Frosted translucent header and bottom bar, Dynamic Island status bar, < back chevron with unread count, rounded iOS bubbles with curved bottom tails, and home indicator.
-  - **WhatsApp Web / Desktop**: Full sidebar chat list, search bar, filter pills, and synced active conversation.
-- **Themes & Wallpapers**:
-  - **Appearance Modes**: Dark (default), Light, OLED Black, Dark Glass (Transparent), Light Glass (Transparent) with adjustable opacity.
-  - **Chat Color Themes**: WhatsApp Green, Ocean Blue, Royal Lavender, Rose Berry, Warm Sunset, Graphite Mono.
-  - **Wallpapers**: Authentic WA Doodle, Doodle Gradient, Aurora Glass, Solid, or Custom Image upload.
-- **Messages, Media & Timeline Controls**:
-  - Send as Sender (You), Receiver (Contact), or manual Date Divider.
-  - Attach real or mock **PDFs** (with optional Page-1 preview strip), **Videos** (auto thumbnail & duration), **Images**, and **Voice Notes**.
-  - Adjust date (-1d / Today / +1d) and time (-1h / -5m / -1m / +1m / +5m / +1h), toggle DD/MM/YYYY / TODAY / full-date dividers, auto-advance time, auto-sort chronologically, or drag-and-drop reorder.
-- **Exports**: Download high-DPI visible-screen or full-length **PNG** screenshots, Print/Save PDF, and Export/Import JSON.
+Instead of resending a heavy standalone file every time code changes, you share **one lightweight HTML loader file** (`whatsapp-mimic-chat.html`, ~14 KB). When your partner opens that `.html` file locally in any browser:
 
-## Support Files
+1. **Instant Non-Blocking Boot**: If a verified bundle is cached in browser `localStorage`, the app renders immediately without stalling—even offline.
+2. **Background GitHub Sync**: The loader checks the private repository (`i4uzats011-max/whatsupm`, branch `main`) for new commits, downloads and verifies all 4 core modules (`app-styles.css`, `app-markup.html`, `app-core.js`, `assets/doodle-dark.png`) atomically before updating cache/UI.
+3. **Top Refresh / Verify Button (`🔄 Synced (4/4)`)**: Shows live sync status and commit SHA, lets anyone manually pull updates (`Refresh & Verify Now`), and confirms `4/4` modules loaded cleanly.
 
-- whatsapp-mimic-chat.html / index.html — Standalone single-file application
-- ssets/doodle-dark.png — Clean transparent WhatsApp doodle tile for dark themes
-- ssets/doodle-light.png — Clean transparent WhatsApp doodle tile for light themes
+## First-Time Private Repo Setup (Partner Guide / पार्टनर गाइड)
+
+Because `i4uzats011-max/whatsupm` is a **private repository**, each browser needs a **Read-Only Fine-Grained Personal Access Token (PAT)** saved once in its local `localStorage` (the token is **never** stored in HTML or GitHub code):
+
+1. Open `github.com/settings/personal-access-tokens/new` (owner account `i4uzats011-max`).
+2. Set **Repository access** → **Only select repositories** → `whatsupm`.
+3. Under **Permissions → Repository permissions**, set **Contents: Read-only** (leave everything else **No access**).
+4. Generate the token and share it securely with your partner (not inside the repo).
+5. Partner opens `whatsapp-mimic-chat.html`, clicks **`🔄 Connect GitHub`** (or the Sync Setup prompt), pastes the Read-Only Token once, and clicks **Save & Sync Now**.
+
+### हिंदी में (Short Guide)
+1. पार्टनर को `whatsapp-mimic-chat.html` फाइल भेजें और अपने GitHub से केवल `whatsupm` रेपो के लिए **Read-only (`Contents: Read-only`) Fine-Grained Token** बनाकर अलग से दें।
+2. पार्टनर अपने ब्राउज़र में `whatsapp-mimic-chat.html` खोलेगा (कोई लिंक या होस्टिंग की ज़रूरत नहीं)।
+3. पहली बार **GitHub Sync** बॉक्स में टोकन पेस्ट करके **Save & Sync Now** दबाते ही पूरा ऐप लोड होकर सेव हो जाएगा।
+4. आगे से जब भी कोड GitHub पर अपडेट होगा, फाइल बैकग्राउंड में ऑटो-अपडेट लेगी और ऊपर **`🔄 Synced (4/4)`** बटन से कभी भी नया कोड रीफ्रेश व वेरिफाई किया जा सकेगा।
+
+## Repository Modules
+
+- `whatsapp-mimic-chat.html` / `index.html` — Lightweight thin client loader (~14 KB, shareable offline file)
+- `version.json` — Release manifest and required module list
+- `app-styles.css` — Complete Studio, Android, iOS, Glass, and WhatsApp Web styles
+- `app-markup.html` — Studio builder UI and dual phone/web preview markup
+- `app-core.js` — State engine, live system clock sync, theme resolver, and Canvas PNG exporter
+- `assets/doodle-dark.png` — Cleaned transparent WhatsApp doodle tile for dark themes
+- `assets/doodle-light.png` — Cleaned transparent WhatsApp doodle tile for light themes

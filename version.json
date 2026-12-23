@@ -1,0 +1,12 @@
+{
+  "name": "wa-mimic-studio",
+  "version": "2.0.0",
+  "updatedAt": "2026-12-23T04:30:00Z",
+  "modules": [
+    "app-styles.css",
+    "app-markup.html",
+    "app-core.js",
+    "assets/doodle-dark.png"
+  ],
+  "notes": "Live system clock sync, iOS/Android/Web Light/Dark/OLED/Glass themes & PNG export parity, modular GitHub live-sync thin loader"
+}

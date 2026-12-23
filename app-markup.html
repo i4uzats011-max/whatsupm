@@ -1,0 +1,634 @@
+<div class="app-shell" id="appShell">
+  <!-- =========================================================
+       LEFT STUDIO CONTROL PANEL
+       ========================================================= -->
+  <aside class="studio-sidebar">
+    <div class="studio-header">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="white">
+            <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2ZM17.64 16.12C17.4 16.79 16.25 17.41 15.72 17.49C15.24 17.56 14.64 17.59 13.98 17.38C13.57 17.25 13.05 17.07 12.39 16.78C9.6 15.58 7.77 12.77 7.63 12.58C7.49 12.4 6.49 11.07 6.49 9.7C6.49 8.33 7.21 7.66 7.46 7.38C7.72 7.11 8.02 7.04 8.21 7.04C8.4 7.04 8.59 7.04 8.75 7.05C8.92 7.06 9.15 6.98 9.38 7.53C9.61 8.09 10.17 9.46 10.24 9.6C10.31 9.74 10.35 9.91 10.26 10.09C10.17 10.27 10.12 10.38 9.98 10.55C9.84 10.71 9.69 10.92 9.57 11.04C9.43 11.18 9.29 11.33 9.45 11.6C9.61 11.88 10.16 12.78 10.98 13.51C12.03 14.44 12.91 14.73 13.19 14.87C13.47 15.01 13.63 14.99 13.79 14.81C13.95 14.62 14.48 14 14.67 13.72C14.86 13.45 15.04 13.49 15.3 13.59C15.56 13.68 16.93 14.36 17.21 14.5C17.49 14.64 17.68 14.71 17.75 14.83C17.82 14.95 17.82 15.45 17.64 16.12Z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">WA Mimic Studio</div>
+          <div class="brand-sub">Single-file Mobile &amp; Web Chat Builder</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-xs" id="btnLoadDemo" title="Load sample conversation">Demo</button>
+        <button class="btn btn-xs btn-danger" id="btnClearChat" title="Clear all messages">Clear</button>
+      </div>
+    </div>
+
+    <div class="studio-tabs">
+      <button class="tab-btn active" data-tab="compose">Compose &amp; Time</button>
+      <button class="tab-btn" data-tab="profile">Contact &amp; Chats</button>
+      <button class="tab-btn" data-tab="device">Device &amp; Look</button>
+    </div>
+
+    <div class="studio-body">
+      <!-- ==================== TAB 1: COMPOSE & TIME ==================== -->
+      <div class="tab-pane active" id="tab-compose">
+        <div class="card">
+          <div class="card-title">
+            <span>New Message Composer</span>
+            <span id="composerRoleBadge" style="color:#34d399;">Sending as: You</span>
+          </div>
+
+          <!-- Sender / Receiver / Date switcher -->
+          <div class="segmented" id="composerRoleSeg">
+            <button class="seg-btn sender-active" data-role="me">You (Sender)</button>
+            <button class="seg-btn" data-role="them">Contact (Receiver)</button>
+            <button class="seg-btn" data-role="date">Date Pill</button>
+          </div>
+
+          <!-- Date, Time & Ticks -->
+          <div id="dateTimeSection" style="display:flex;flex-direction:column;gap:7px;">
+            <div class="row">
+              <div>
+                <label class="field-label">Message Date</label>
+                <div class="row-auto" style="flex-wrap:nowrap;">
+                  <input type="date" id="compDateInput" style="min-width:128px;" />
+                  <button class="tl-mini-btn" data-comp-day="-1" title="Previous day">-1d</button>
+                  <button class="tl-mini-btn" data-comp-day="0" title="Set Today">Today</button>
+                  <button class="tl-mini-btn" data-comp-day="1" title="Next day">+1d</button>
+                </div>
+              </div>
+              <div style="max-width:112px;" id="compTicksWrap">
+                <label class="field-label">Ticks</label>
+                <select id="compTicks">
+                  <option value="read">✓✓ Blue</option>
+                  <option value="delivered">✓✓ Grey</option>
+                  <option value="sent">✓ Sent</option>
+                  <option value="none">🕒 Clock</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="field-label">Message Time (Nudge Up / Down or Type)</label>
+              <div class="row-auto" style="flex-wrap:nowrap;">
+                <input type="text" id="compTimeInput" value="10:48 AM" style="width:94px;" title="Type 10:45 AM or 22:45" />
+                <button class="tl-mini-btn" id="btnCompNow" type="button" title="Set to current system time">🕒 Now</button>
+                <button class="tl-mini-btn" data-comp-nudge="-60">-1h</button>
+                <button class="tl-mini-btn" data-comp-nudge="-5">-5m</button>
+                <button class="tl-mini-btn" data-comp-nudge="-1">-1m</button>
+                <button class="tl-mini-btn" data-comp-nudge="1">+1m</button>
+                <button class="tl-mini-btn" data-comp-nudge="5">+5m</button>
+                <button class="tl-mini-btn" data-comp-nudge="60">+1h</button>
+              </div>
+            </div>
+
+            <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+              <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--studio-muted);cursor:pointer;flex:0 0 auto;">
+                <input type="checkbox" id="chkAutoTime" checked style="width:auto;" />
+                Auto-advance (+1m)
+              </label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--studio-muted);cursor:pointer;flex:0 0 auto;">
+                <input type="checkbox" id="chkAutoSort" checked style="width:auto;" />
+                Auto-order by Date &amp; Time
+              </label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--studio-muted);cursor:pointer;flex:0 0 auto;">
+                <input type="checkbox" id="chkForwarded" style="width:auto;" />
+                Forwarded
+              </label>
+            </div>
+          </div>
+
+          <!-- Attachment buttons -->
+          <div id="attachSection">
+            <label class="field-label">Attach Media / Document (or drag &amp; drop)</label>
+            <div class="attach-grid">
+              <button class="attach-pick-btn" id="pickImageBtn" type="button"><span>🖼️</span>Photo</button>
+              <button class="attach-pick-btn" id="pickPdfBtn" type="button"><span>📄</span>PDF</button>
+              <button class="attach-pick-btn" id="pickVideoBtn" type="button"><span>🎬</span>Video</button>
+              <button class="attach-pick-btn" id="pickAudioBtn" type="button"><span>🎙️</span>Voice</button>
+              <button class="attach-pick-btn" id="openMockAttachBtn" type="button"><span>✨</span>Mock</button>
+            </div>
+            <input type="file" id="fileInputImage" accept="image/*" hidden />
+            <input type="file" id="fileInputPdf" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,application/pdf" hidden />
+            <input type="file" id="fileInputVideo" accept="video/*" hidden />
+            <input type="file" id="fileInputAudio" accept="audio/*" hidden />
+          </div>
+
+          <!-- Staged Attachment Preview -->
+          <div class="staged-box" id="stagedAttachBox" style="display:none;">
+            <div class="staged-top">
+              <div class="staged-thumb" id="stagedThumb">📄</div>
+              <div class="staged-meta">
+                <div class="staged-name" id="stagedName">Document.pdf</div>
+                <div class="staged-sub" id="stagedSub">12 pages • 1.2 MB</div>
+              </div>
+              <button class="btn btn-xs btn-danger" id="clearStagedBtn" type="button">✕</button>
+            </div>
+            <div class="row" id="stagedExtraInputs">
+              <input type="text" id="stagedEditName" placeholder="Filename" />
+              <input type="text" id="stagedEditMeta" placeholder="e.g. PDF • 69 kB or 0:24" />
+            </div>
+            <label id="stagedPdfPreviewLabel" style="display:none;align-items:center;gap:6px;font-size:11px;color:var(--studio-muted);cursor:pointer;">
+              <input type="checkbox" id="chkStagedPdfPreview" style="width:auto;" />
+              Show Page-1 Preview Strip on PDF Card
+            </label>
+          </div>
+
+          <!-- Reply Quote Indicator -->
+          <div class="staged-box" id="compReplyBox" style="display:none; border-color:#38bdf8;">
+            <div class="staged-top">
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:11px;font-weight:700;color:#38bdf8;" id="compReplyAuthor">Replying to...</div>
+                <div style="font-size:11.5px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="compReplyText"></div>
+              </div>
+              <button class="btn btn-xs btn-danger" id="clearReplyBtn" type="button">✕</button>
+            </div>
+          </div>
+
+          <!-- Text / Caption input -->
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+              <label class="field-label" style="margin:0;" id="compTextLabel">Message / Caption</label>
+              <div class="row-auto" style="gap:4px;">
+                <button class="fmt-pill" data-fmt="*" type="button" title="Bold">*B*</button>
+                <button class="fmt-pill" data-fmt="_" type="button" title="Italic">_I_</button>
+                <button class="fmt-pill" data-fmt="~" type="button" title="Strikethrough">~S~</button>
+                <button class="fmt-pill" data-fmt="`" type="button" title="Monospace">`code`</button>
+              </div>
+            </div>
+            <textarea id="compText" placeholder="Type message or caption... (Enter to send, Shift+Enter for new line)"></textarea>
+          </div>
+
+          <div class="row" style="justify-content:space-between;">
+            <div class="emoji-strip">
+              <button class="emoji-btn" type="button">😀</button>
+              <button class="emoji-btn" type="button">😂</button>
+              <button class="emoji-btn" type="button">❤️</button>
+              <button class="emoji-btn" type="button">👍</button>
+              <button class="emoji-btn" type="button">🙏</button>
+              <button class="emoji-btn" type="button">🔥</button>
+              <button class="emoji-btn" type="button">✅</button>
+              <button class="emoji-btn" type="button">📄</button>
+            </div>
+            <button class="btn btn-primary" id="btnSendComposer" type="button" style="flex:0 0 auto;padding:8px 16px;">
+              Send ➤
+            </button>
+          </div>
+        </div>
+
+        <!-- Timeline & Time Adjustment Card -->
+        <div class="card">
+          <div class="card-title">
+            <span>Timeline (<span id="msgCountLabel">0</span>)</span>
+            <div class="row-auto" style="gap:4px;">
+              <button class="tl-mini-btn" id="btnShiftAllDown" title="Shift all message times -5m">All -5m</button>
+              <button class="tl-mini-btn" id="btnShiftAllUp" title="Shift all message times +5m">All +5m</button>
+              <button class="tl-mini-btn" id="btnSortByTime" title="Sort messages chronologically by Date & Time">Sort ⏱</button>
+            </div>
+          </div>
+          <div class="row" style="justify-content:space-between;align-items:center;">
+            <label class="field-label" style="margin:0;">Date Dividers</label>
+            <select id="selAutoDateMode" style="width:auto;padding:3px 7px;font-size:11px;">
+              <option value="ddmmyyyy">Auto (DD/MM/YYYY e.g. 14/12/2026)</option>
+              <option value="smart">Auto (TODAY / YESTERDAY / Date)</option>
+              <option value="full">Auto (Always Full Date)</option>
+              <option value="manual">Manual Date Pills Only</option>
+            </select>
+          </div>
+          <div class="timeline-list" id="timelineList"></div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 2: CONTACT & CHATS ==================== -->
+      <div class="tab-pane" id="tab-profile">
+        <div class="card">
+          <div class="card-title"><span>Receiver (Contact Profile)</span></div>
+          <div>
+            <label class="field-label">Contact Name</label>
+            <input type="text" id="inpContactName" />
+          </div>
+          <div>
+            <label class="field-label">Status / Last Seen</label>
+            <div class="row" style="margin-bottom:6px;">
+              <input type="text" id="inpContactStatus" />
+            </div>
+            <div class="row-auto">
+              <button class="tl-mini-btn status-preset" data-status="online">online</button>
+              <button class="tl-mini-btn status-preset" data-status="typing...">typing...</button>
+              <button class="tl-mini-btn status-preset" data-status="last seen today at 10:42 AM">last seen today</button>
+              <button class="tl-mini-btn status-preset" data-status="tap here for contact info">contact info</button>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label class="field-label">Avatar Color</label>
+              <input type="color" id="inpContactColor" style="height:34px;padding:2px;" />
+            </div>
+            <div>
+              <label class="field-label">Upload Photo</label>
+              <div class="row-auto">
+                <button class="btn btn-sm" id="btnUploadContactAvatar" type="button">Upload DP</button>
+                <button class="btn btn-sm btn-danger" id="btnResetContactAvatar" type="button">Reset</button>
+              </div>
+              <input type="file" id="fileContactAvatar" accept="image/*" hidden />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Your Profile (Sender)</span></div>
+          <div class="row">
+            <div>
+              <label class="field-label">Your Name (for quotes/voice)</label>
+              <input type="text" id="inpMeName" />
+            </div>
+            <div>
+              <label class="field-label">Your Avatar</label>
+              <div class="row-auto">
+                <button class="btn btn-sm" id="btnUploadMeAvatar" type="button">Upload</button>
+                <button class="btn btn-sm btn-danger" id="btnResetMeAvatar" type="button">Reset</button>
+              </div>
+              <input type="file" id="fileMeAvatar" accept="image/*" hidden />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Chat Banners &amp; Web Sidebar</span></div>
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">
+            <input type="checkbox" id="chkEncBanner" style="width:auto;" />
+            Show WhatsApp End-to-End Encryption Notice
+          </label>
+          <div style="margin-top:4px;">
+            <label class="field-label">Other Sidebar Chats (shown in Web Preview)</label>
+            <div id="sidebarChatsEditor" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 3: DEVICE & LOOK ==================== -->
+      <div class="tab-pane" id="tab-device">
+        <div class="card">
+          <div class="card-title"><span>Preview Device &amp; OS</span></div>
+          <label class="field-label">Preview Type</label>
+          <div class="segmented" id="devModeSeg">
+            <button class="seg-btn active" data-val="mobile">📱 Mobile Preview</button>
+            <button class="seg-btn" data-val="web">💻 Web Preview</button>
+          </div>
+          <div class="row" style="margin-top:4px;">
+            <div>
+              <label class="field-label">Mobile Style</label>
+              <div class="segmented" id="devOsSeg">
+                <button class="seg-btn active" data-val="android">Android</button>
+                <button class="seg-btn" data-val="ios">iOS</button>
+              </div>
+            </div>
+            <div>
+              <label class="field-label">Header Style</label>
+              <div class="segmented" id="devAndroidHeaderSeg">
+                <button class="seg-btn active" data-val="classic">Classic</button>
+                <button class="seg-btn" data-val="modern">Minimal</button>
+              </div>
+            </div>
+          </div>
+          <div class="row" id="iosExtraRow" style="margin-top:2px;">
+            <div>
+              <label class="field-label">iPhone Unread Badge (next to &lt;)</label>
+              <input type="text" id="inpIosUnread" value="14" placeholder="e.g. 14 or blank" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Appearance Mode (Light / Dark / Glass)</span></div>
+          <div class="theme-grid" id="devThemeGrid">
+            <button class="theme-chip active" data-val="dark">🌙 Dark</button>
+            <button class="theme-chip" data-val="light">☀️ Light</button>
+            <button class="theme-chip" data-val="oled">🖤 OLED</button>
+            <button class="theme-chip" data-val="dark-glass">🫧 Dark Glass</button>
+            <button class="theme-chip" data-val="light-glass">✨ Light Glass</button>
+          </div>
+          <div id="glassOpacityRow" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <label class="field-label" style="margin:0;">Glass Bubble Opacity</label>
+              <span id="glassOpacityVal" style="font-size:11px;color:var(--studio-muted);">60%</span>
+            </div>
+            <input type="range" id="rngGlassOpacity" min="35" max="86" value="60" style="width:100%;accent-color:#00a884;" />
+          </div>
+          <div style="margin-top:2px;">
+            <label class="field-label">WhatsApp Chat Color Theme</label>
+            <div class="swatch-grid" id="colorThemeGrid">
+              <button class="swatch-btn active" data-color="green" style="background:#00a884;" title="WhatsApp Green"></button>
+              <button class="swatch-btn" data-color="ocean" style="background:#0ea5e9;" title="Ocean Blue"></button>
+              <button class="swatch-btn" data-color="lavender" style="background:#8b5cf6;" title="Royal Lavender"></button>
+              <button class="swatch-btn" data-color="rose" style="background:#ec4899;" title="Rose Berry"></button>
+              <button class="swatch-btn" data-color="amber" style="background:#f59e0b;" title="Warm Sunset"></button>
+              <button class="swatch-btn" data-color="mono" style="background:#64748b;" title="Graphite Mono"></button>
+            </div>
+          </div>
+          <div style="margin-top:2px;">
+            <label class="field-label">Clock Format</label>
+            <div class="segmented" id="devTimeFmtSeg">
+              <button class="seg-btn" data-val="12h">12h AM/PM</button>
+              <button class="seg-btn active" data-val="24h">24h</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Mobile Status Bar</span>
+            <span id="liveClockBadge" style="font-size:10px;color:#34d399;font-weight:700;">● LIVE SYSTEM</span>
+          </div>
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">
+            <input type="checkbox" id="chkSyncSysTime" checked style="width:auto;" />
+            Sync Status Bar &amp; Screenshots to Live System Clock
+          </label>
+          <div class="row">
+            <div>
+              <label class="field-label">Phone Clock</label>
+              <input type="text" id="inpPhoneTime" value="14:02" />
+            </div>
+            <div>
+              <label class="field-label">Battery (%)</label>
+              <input type="number" id="inpBattery" min="1" max="100" value="92" />
+            </div>
+            <div>
+              <label class="field-label">Network</label>
+              <select id="selNetwork">
+                <option value="5G">5G</option>
+                <option value="4G">4G</option>
+                <option value="LTE">LTE</option>
+                <option value="WiFiOnly">Wi-Fi Only</option>
+              </select>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;">
+            <input type="checkbox" id="chkShowWifi" checked style="width:auto;" />
+            Show Wi-Fi Signal Icon
+          </label>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Chat Wallpaper</span></div>
+          <div class="theme-grid" id="wallpaperSeg">
+            <button class="theme-chip active" data-val="doodle">WA Doodle</button>
+            <button class="theme-chip" data-val="doodle-grad">Doodle Grad</button>
+            <button class="theme-chip" data-val="aurora">Aurora Glass</button>
+            <button class="theme-chip" data-val="solid">Solid</button>
+            <button class="theme-chip" data-val="custom">Custom Image</button>
+          </div>
+          <div class="row-auto" style="margin-top:4px;">
+            <button class="btn btn-sm" id="btnUploadWallpaper" type="button">Upload Wallpaper Image</button>
+            <input type="file" id="fileWallpaper" accept="image/*" hidden />
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       RIGHT LIVE STAGE & PREVIEW
+       ========================================================= -->
+  <main class="stage-pane">
+    <div class="stage-toolbar">
+      <div class="toolbar-group">
+        <div class="segmented" id="toolbarModeSeg" style="width:210px;">
+          <button class="seg-btn active" data-val="mobile">📱 Mobile</button>
+          <button class="seg-btn" data-val="web">💻 Web</button>
+        </div>
+        <div class="segmented" id="toolbarOsSeg" style="width:130px;">
+          <button class="seg-btn active" data-val="android">Android</button>
+          <button class="seg-btn" data-val="ios">iOS</button>
+        </div>
+        <select id="toolbarThemeSelect" style="width:auto;padding:4px 8px;font-size:11.5px;font-weight:600;" title="Appearance Theme">
+          <option value="dark">🌙 Dark</option>
+          <option value="light">☀️ Light</option>
+          <option value="oled">🖤 OLED Black</option>
+          <option value="dark-glass">🫧 Dark Glass</option>
+          <option value="light-glass">✨ Light Glass</option>
+        </select>
+        <select id="toolbarColorSelect" style="width:auto;padding:4px 8px;font-size:11.5px;font-weight:600;" title="Bubble Color Theme">
+          <option value="green">🟢 Green</option>
+          <option value="ocean">🔵 Ocean</option>
+          <option value="lavender">🟣 Lavender</option>
+          <option value="rose">🩷 Rose</option>
+          <option value="amber">🟠 Sunset</option>
+          <option value="mono">⚪ Mono</option>
+        </select>
+      </div>
+
+      <div class="toolbar-group">
+        <div class="row-auto" style="background:#0f172a;border:1px solid var(--studio-border);border-radius:7px;padding:2px 6px;">
+          <button class="tl-mini-btn" id="btnZoomOut">−</button>
+          <span id="zoomLabel" style="font-size:11.5px;min-width:38px;text-align:center;">100%</span>
+          <button class="tl-mini-btn" id="btnZoomIn">+</button>
+          <button class="tl-mini-btn" id="btnZoomReset">Fit</button>
+        </div>
+        <button class="btn btn-sm btn-primary" id="btnExportPngScreen" title="Download PNG screenshot of visible chat screen">📸 Download PNG</button>
+        <button class="btn btn-sm" id="btnExportPngFull" title="Download full-length PNG of entire chat">📜 Long PNG</button>
+        <button class="btn btn-sm" id="btnPrint" title="Print or Save as PDF">🖨️ Print</button>
+        <button class="btn btn-sm" id="btnJsonMenu" title="Export or Import Chat JSON">💾 JSON</button>
+        <button class="btn btn-sm" id="btnGitHubSync" title="Verify GitHub logic fetch &amp; refresh updates">🔄 Refresh</button>
+        <button class="btn btn-sm" id="btnFocusPreview" title="Hide editor sidebar">⛶ Focus</button>
+      </div>
+    </div>
+
+    <div class="stage-canvas-area" id="stageCanvasArea">
+      <div class="preview-scale-wrap" id="previewScaleWrap">
+        <div class="wa-root" id="waRoot">
+          <!-- Dynamically rendered Mobile or Web device frame -->
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <button class="btn btn-primary exit-focus-fab" id="btnExitFocus">✏️ Show Studio Controls</button>
+</div>
+
+<!-- =========================================================
+     EDIT MESSAGE MODAL
+     ========================================================= -->
+<div class="modal-backdrop" id="editModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>Edit Message, Date &amp; Time</span>
+      <button class="btn btn-xs" id="closeEditModal">✕</button>
+    </div>
+
+    <div class="row">
+      <div>
+        <label class="field-label">Type / Sender</label>
+        <select id="editRole">
+          <option value="me">You (Sender - Green)</option>
+          <option value="them">Contact (Receiver)</option>
+          <option value="date">Custom Date Pill</option>
+        </select>
+      </div>
+      <div id="editTicksBox">
+        <label class="field-label">Read Receipt</label>
+        <select id="editTicks">
+          <option value="read">✓✓ Blue Read</option>
+          <option value="delivered">✓✓ Delivered</option>
+          <option value="sent">✓ Sent</option>
+          <option value="none">🕒 Clock</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="editDateRow">
+      <label class="field-label">Adjust Date</label>
+      <div class="row-auto">
+        <input type="date" id="editDateInput" style="width:145px;" />
+        <button class="tl-mini-btn" data-edit-day="-1">-1d</button>
+        <button class="tl-mini-btn" data-edit-day="0">Today</button>
+        <button class="tl-mini-btn" data-edit-day="1">+1d</button>
+      </div>
+    </div>
+
+    <div id="editTimeRow">
+      <label class="field-label">Adjust Time (Up / Down)</label>
+      <div class="row-auto">
+        <input type="text" id="editTimeInput" style="width:100px;" />
+        <button class="tl-mini-btn" data-edit-nudge="-60">-1h</button>
+        <button class="tl-mini-btn" data-edit-nudge="-15">-15m</button>
+        <button class="tl-mini-btn" data-edit-nudge="-5">-5m</button>
+        <button class="tl-mini-btn" data-edit-nudge="-1">-1m</button>
+        <button class="tl-mini-btn" data-edit-nudge="1">+1m</button>
+        <button class="tl-mini-btn" data-edit-nudge="5">+5m</button>
+        <button class="tl-mini-btn" data-edit-nudge="15">+15m</button>
+        <button class="tl-mini-btn" data-edit-nudge="60">+1h</button>
+      </div>
+    </div>
+
+    <div>
+      <label class="field-label">Message / Caption / Divider Text</label>
+      <textarea id="editText"></textarea>
+    </div>
+
+    <div id="editAttachFields" style="display:none;background:#0f172a;padding:10px;border-radius:8px;border:1px solid var(--studio-border);gap:8px;flex-direction:column;">
+      <div class="row">
+        <div>
+          <label class="field-label">Attachment Filename / Title</label>
+          <input type="text" id="editAttachName" />
+        </div>
+        <div>
+          <label class="field-label">Metadata (Pages / Size / Duration)</label>
+          <input type="text" id="editAttachMeta" />
+        </div>
+      </div>
+      <button class="btn btn-xs btn-danger" id="btnRemoveEditAttach" type="button" style="align-self:flex-start;">Remove Attachment</button>
+      <label id="editPdfPreviewWrap" style="display:none;align-items:center;gap:6px;font-size:11.5px;color:var(--studio-muted);cursor:pointer;">
+        <input type="checkbox" id="chkEditPdfPreview" style="width:auto;" />
+        Show Page-1 Preview Strip on PDF Card
+      </label>
+    </div>
+
+    <div class="row" id="editExtraRow">
+      <div>
+        <label class="field-label">Reply / Quote Message</label>
+        <select id="editReplySelect"></select>
+      </div>
+      <div style="max-width:130px;">
+        <label class="field-label">Reaction</label>
+        <select id="editReaction">
+          <option value="">None</option>
+          <option value="👍">👍</option>
+          <option value="❤️">❤️</option>
+          <option value="😂">😂</option>
+          <option value="😮">😮</option>
+          <option value="😢">😢</option>
+          <option value="🙏">🙏</option>
+          <option value="🔥">🔥</option>
+          <option value="✅">✅</option>
+        </select>
+      </div>
+    </div>
+
+    <label id="editFwdLabel" style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+      <input type="checkbox" id="editForwarded" style="width:auto;" />
+      Show "Forwarded" label
+    </label>
+
+    <div class="row" style="justify-content:flex-end;margin-top:4px;">
+      <button class="btn" id="cancelEditModal" style="flex:0 0 auto;">Cancel</button>
+      <button class="btn btn-primary" id="saveEditModal" style="flex:0 0 auto;">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     MOCK ATTACHMENT MODAL
+     ========================================================= -->
+<div class="modal-backdrop" id="mockAttachModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>Create Quick Mock Attachment</span>
+      <button class="btn btn-xs" id="closeMockModal">✕</button>
+    </div>
+    <div>
+      <label class="field-label">Attachment Type</label>
+      <select id="mockType">
+        <option value="pdf">📄 PDF Document</option>
+        <option value="video">🎬 Video Clip</option>
+        <option value="image">🖼️ Photo / Image</option>
+        <option value="audio">🎙️ Voice Note</option>
+      </select>
+    </div>
+    <div class="row">
+      <div>
+        <label class="field-label">File Name / Title</label>
+        <input type="text" id="mockName" value="Monthly_Report_2026.pdf" />
+      </div>
+      <div>
+        <label class="field-label" id="mockMetaLabel">Pages &amp; Size (or Duration)</label>
+        <input type="text" id="mockMeta" value="8 pages • PDF • 1.4 MB" />
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end;">
+      <button class="btn" id="cancelMockModal" style="flex:0 0 auto;">Cancel</button>
+      <button class="btn btn-primary" id="applyMockModal" style="flex:0 0 auto;">Attach to Composer</button>
+    </div>
+  </div>
+</div>
+
+<!-- =========================================================
+     MEDIA LIGHTBOX MODAL (View Image / Play Video / View PDF)
+     ========================================================= -->
+<div class="modal-backdrop" id="mediaViewerModal">
+  <div class="modal-box wide">
+    <div class="modal-header">
+      <span id="mediaViewerTitle">Media Preview</span>
+      <div class="row-auto">
+        <a class="btn btn-xs btn-primary" id="mediaViewerDownload" download style="text-decoration:none;display:none;">Download</a>
+        <button class="btn btn-xs" id="closeMediaViewer">✕</button>
+      </div>
+    </div>
+    <div class="media-viewer-content" id="mediaViewerBody"></div>
+  </div>
+</div>
+
+<!-- =========================================================
+     JSON EXPORT / IMPORT MODAL
+     ========================================================= -->
+<div class="modal-backdrop" id="jsonModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>Save / Load Chat JSON</span>
+      <button class="btn btn-xs" id="closeJsonModal">✕</button>
+    </div>
+    <div class="row-auto">
+      <button class="btn btn-primary btn-sm" id="btnDownloadJson">Download .json File</button>
+      <button class="btn btn-sm" id="btnUploadJson">Import .json File</button>
+      <input type="file" id="fileInputJson" accept=".json,application/json" hidden />
+    </div>
+    <div>
+      <label class="field-label">Or copy / paste chat JSON</label>
+      <textarea id="jsonTextArea" style="min-height:170px;font-family:monospace;font-size:11px;"></textarea>
+    </div>
+    <div class="row" style="justify-content:flex-end;">
+      <button class="btn" id="closeJsonModal2" style="flex:0 0 auto;">Close</button>
+      <button class="btn btn-primary" id="btnApplyJsonText" style="flex:0 0 auto;">Load from Text</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
